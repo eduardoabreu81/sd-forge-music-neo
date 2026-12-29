@@ -1,0 +1,58 @@
+"""Adds the Music tab to Forge Neo."""
+
+import os
+import sys
+import traceback
+from pathlib import Path
+
+import gradio as gr
+
+ROOT = str(Path(__file__).resolve().parents[1])
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from modules import paths, script_callbacks, sd_models, shared, util
+from modules.paths_internal import default_output_dir
+
+SECTION = ("forge_music", "Music")
+
+
+def folders():
+    """Where Forge Neo keeps checkpoints, text encoders and VAEs, and a folder of our own for who prefers one."""
+    return [sd_models.model_path, *shared.cmd_opts.ckpt_dirs, *(os.path.join(paths.models_path, name) for name in ("text_encoder", "VAE", "Music")),
+            *shared.cmd_opts.vae_dirs, *shared.cmd_opts.text_encoder_dirs]
+
+
+def output():
+    folder = Path(shared.opts.forge_music_output or os.path.join(default_output_dir, "music"))
+    return folder if folder.is_absolute() else Path(paths.data_path) / folder
+
+
+def tab():
+    try:
+        from forge_music.engine import ForgeEngine
+        from forge_music.ui import MusicTab
+
+        engine = ForgeEngine(folders, output, lambda: shared.opts.forge_music_format)
+        with gr.Blocks(analytics_enabled=False) as blocks:
+            MusicTab(engine).build()
+        # Forge keeps defaults in ui-config.json under the label of a component: "Steps" of one model would become the default
+        # of all of them
+        for block in blocks.blocks.values():
+            block.do_not_save_to_config = True
+        return [(blocks, "Music", "forge_music")]
+    except Exception:
+        print("[Music] the tab could not be built, Forge Neo is unchanged:")
+        traceback.print_exc()
+        return []
+
+
+def settings():
+    shared.opts.add_option("forge_music_output", shared.OptionInfo(
+        util.truncate_path(os.path.join(default_output_dir, "music")), "Output folder for songs", section=SECTION))
+    shared.opts.add_option("forge_music_format", shared.OptionInfo(
+        "flac", "File format", gr.Radio, {"choices": ["flac", "wav", "mp3"]}, section=SECTION))
+
+
+script_callbacks.on_ui_settings(settings)
+script_callbacks.on_ui_tabs(tab)

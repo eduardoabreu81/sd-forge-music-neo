@@ -1,0 +1,13 @@
+/* Music tab. Every rule is scoped to the extension. */
+.forge-music-line { align-items: flex-end; }
+.forge-music-tool { max-width: 2.6em; min-width: 2.6em !important; height: 2.6em; align-self: flex-end; margin-bottom: 2px; }
+.forge-music-note, .forge-music-note p { font-size: var(--text-sm); color: var(--body-text-color-subdued); }
+.forge-music-sections { gap: 6px; flex-wrap: wrap; }
+.forge-music-sections button { flex: 0 1 auto; min-width: 0 !important; }
+.forge-music-infotext { margin: 0 0 4px; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.forge-music-infotext + .forge-music-infotext { color: var(--body-text-color-subdued); }
+.forge-music-status { font-size: var(--text-sm); }
+.forge-music-bar { height: 4px; margin-top: 6px; background: var(--border-color-primary); }
+.forge-music-bar > div { height: 100%; background: var(--primary-500); transition: width .2s linear; }
+#forge_music_history table { font-family: var(--font); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--border-color-primary) transparent; }
+#forge_music_history td { cursor: pointer; font-weight: normal; }

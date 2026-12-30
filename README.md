@@ -4,7 +4,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.0.0-brightgreen)](https://github.com/eduardoabreu81/sd-forge-music-neo)
+[![Version](https://img.shields.io/badge/Version-0.1.0-brightgreen)](https://github.com/eduardoabreu81/sd-forge-music-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -17,6 +17,17 @@ Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs op
 > This extension requires an up-to-date **Forge Neo** (the `neo` branch) on Gradio 4.40.
 
 ## 🆕 What's New
+
+### v0.1.0 - First Version
+
+- **A Music tab in Forge Neo** - write a style and lyrics, get a song. It works next to your image models and leaves the checkpoint you have selected alone
+- **Four music models** - ACE-Step 1.5 (2B and XL), YuE2, ACE Music v1 Flash and MiniMax Music 3, chosen inside the tab. Each shows only the controls it uses
+- **LoRAs for ACE-Step 1.5, as in txt2img** - click a card and `<lora:name:strength>` goes to the style, with the words the LoRA needs. DoRAs work too
+- **Hear a LoRA before using it** - keep a song as its sample and play it from the card, next to its cover, words, strength and your notes
+- **Covers and timbre** - ACE-Step 1.5 sings a song again in another style, or makes a new one with its sound
+- **Scores you can edit** - YuE2 and ACE Music v1 Flash write the music as ABC notation: change it and generate from it
+- **Songs you can compare and repeat** - all come out at the same loudness, and the style, lyrics, seed and settings are saved inside the FLAC, WAV or MP3
+- **Made for small GPUs too** - models move between VRAM and system RAM as needed, and INT8 files work
 
 ## 🎼 Models
 

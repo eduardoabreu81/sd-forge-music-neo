@@ -96,6 +96,22 @@ class LorasTest(unittest.TestCase):
             file, _, parts = self.file(f"p{i}", prefix=prefix)
             self.close(self.put((file, 1.0))[f"decoder.{LAYERS[1]}.weight"], sum(parts[LAYERS[1]]))
 
+    def test_lycoris(self):
+        layer = LAYERS[0]
+        weight = self.weights[f"decoder.{layer}.weight"]
+        rows, columns = weight.shape
+        g = torch.Generator().manual_seed(3)
+        name = f"lycoris_{layer.replace('.', '_')}"
+        small, large = torch.randn(4, 4, generator=g) * 0.1, torch.randn(rows // 4, columns // 4, generator=g) * 0.1
+        a, b, c, d = (torch.randn(*shape, generator=g) * 0.1 for shape in ((rows, 2), (2, columns), (rows, 2), (2, columns)))
+        for kind, tensors, change in (("lokr", {"lokr_w1": small, "lokr_w2": large}, torch.kron(small, large)),
+                                      ("loha", {"hada_w1_a": a, "hada_w1_b": b, "hada_w2_a": c, "hada_w2_b": d}, (a @ b) * (c @ d))):
+            with self.subTest(kind):
+                path = self.folder / f"{kind}.safetensors"
+                save_file({f"{name}.{k}": v.contiguous() for k, v in tensors.items()}, path)
+                now = self.put((library.LoraFile(path, "ace_step_15", 96), 0.5))
+                self.close(now[f"decoder.{layer}.weight"], weight + 0.5 * change)
+
     def test_a_lora_of_something_else(self):
         path = self.folder / "other.safetensors"
         save_file({"transformer.blocks.0.attn.lora_A.weight": torch.zeros(4, 8), "transformer.blocks.0.attn.lora_B.weight": torch.zeros(8, 4)}, path)

@@ -13,6 +13,8 @@
 
 Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs open music models on your own GPU, next to your image models and without touching the checkpoint you have selected.
 
+📖 The **[Wiki](https://github.com/eduardoabreu81/sd-forge-music-neo/wiki)** has the files of each model, what every setting does, LoRAs, covers and scores, memory and troubleshooting.
+
 > [!Important]
 > This extension requires an up-to-date **Forge Neo** (the `neo` branch) on Gradio 4.40.
 
@@ -95,7 +97,7 @@ AGPL-3.0 - see [LICENSE](LICENSE). The models have their own licenses.
 
 Made with ❤️ for the Stable Diffusion community
 
-**[Report Bug](https://github.com/eduardoabreu81/sd-forge-music-neo/issues)** • **[Request Feature](https://github.com/eduardoabreu81/sd-forge-music-neo/issues)** • **[☕ Ko-fi](https://ko-fi.com/eduardoabreu81)**
+**[📖 Wiki](https://github.com/eduardoabreu81/sd-forge-music-neo/wiki)** • **[Report Bug](https://github.com/eduardoabreu81/sd-forge-music-neo/issues)** • **[Request Feature](https://github.com/eduardoabreu81/sd-forge-music-neo/issues)** • **[☕ Ko-fi](https://ko-fi.com/eduardoabreu81)**
 
 <sub>More Forge Neo extensions at <a href="https://eduardoabreu81.github.io/">eduardoabreu81.github.io</a></sub>
 

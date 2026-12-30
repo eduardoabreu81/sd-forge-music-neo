@@ -10,6 +10,7 @@ from .base import Pipeline, Report, Vae, language_model
 
 SCORE_TOKENS = 8192
 MEMORY_PER_FRAME = 0.1 * 2**20
+SAMPLERS = {"dpm_2": sampling.dpm_2, "heun": sampling.heun}
 
 
 class YuE2Pipeline(Pipeline):
@@ -72,9 +73,9 @@ class YuE2Pipeline(Pipeline):
         for m in memory:
             m.cache = m.cache.to(device)
         model = self.dit.model
-        latent = sampling.dpm_2(lambda x, sigma: model(x.to(dtype), sigma, memory).float(),
-                                sampling.noise((1, yue2.LATENT, len(music)), seed).to(device), sampling.sgm_uniform(steps),
-                                lambda i: report.at(i + 1, steps, " steps"))
+        latent = SAMPLERS[s["sampler"]](lambda x, sigma: model(x.to(dtype), sigma, memory).float(),
+                                        sampling.noise((1, yue2.LATENT, len(music)), seed).to(device), sampling.sgm_uniform(steps),
+                                        lambda i: report.at(i + 1, steps, " steps"))
         del memory
         report.stage("Decoding", 0.9, 0.1)
         return self.vae.decode(latent, report)

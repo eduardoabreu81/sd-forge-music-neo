@@ -43,6 +43,18 @@ def dpm_2(velocity, x: torch.Tensor, sigmas: torch.Tensor, on_step) -> torch.Ten
     return x
 
 
+def heun(velocity, x: torch.Tensor, sigmas: torch.Tensor, on_step) -> torch.Tensor:
+    """Goes by the mean of the velocities at both ends of the step. The last step is Euler's, as in ComfyUI."""
+    levels = sigmas.tolist()
+    for i, (now, after) in enumerate(zip(levels, levels[1:])):
+        v = velocity(x, now)
+        if after > 0:
+            v = (v + velocity(x + v * (after - now), after)) / 2
+        x = x + v * (after - now)
+        on_step(i)
+    return x
+
+
 class ProjectedGuidance:
     """How ACE-Step 1.5 follows the prompt more closely (APG, from its own code, MIT). Plain CFG adds everything the prompt
     changes, and burns the sound long before the 7 these models were tuned for. This one leaves out the part that only makes

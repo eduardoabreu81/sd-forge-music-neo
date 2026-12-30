@@ -170,11 +170,23 @@ class Sampling(unittest.TestCase):
     def test_solvers_reach_the_end(self):
         # the straight path of flow matching: from noise at 1 to the picture at 0
         start, goal = torch.randn(8), torch.randn(8)
-        for solve in (sampling.euler, sampling.dpm_2):
+        for solve in (sampling.euler, sampling.dpm_2, sampling.heun):
             steps = []
             out = solve(lambda x, s: start - goal, start, sampling.simple(5), steps.append)
             self.assertLess((out - goal).abs().max().item(), 1e-5)
             self.assertEqual(steps, list(range(5)))
+
+    def test_heun_ends_with_euler(self):
+        seen = []
+
+        def velocity(x, sigma):
+            seen.append(sigma)
+            return x + sigma
+
+        # by hand: 1 -> 0.5 with the mean of 2 and 0.5, then 0.5 -> 0 with the velocity at 0.5 alone
+        out = sampling.heun(velocity, torch.ones(1), sampling.simple(2), lambda i: None)
+        self.assertAlmostEqual(out.item(), -0.0625)
+        self.assertEqual(seen, [1.0, 0.5, 0.5])
 
 
 if __name__ == "__main__":

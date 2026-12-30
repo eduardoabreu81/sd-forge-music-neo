@@ -68,6 +68,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/sd-forge-mus
 - Mark the parts of the lyrics with the buttons below them: `[Verse]`, `[Chorus]`, `[Bridge]`.
 - Leave the lyrics empty for an instrumental.
 - With YuE2 and ACE Music v1 Flash the length is a limit: the model decides where the song ends.
+- YuE2 has two samplers, DPM_2 and Heun. For the [YuE2-RS-FTW-4.6B v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2) finetune, its author recommends Heun with 64 steps.
 - ACE-Step 1.5 turbo is the fast one. The base and SFT models take longer and follow the style more closely: the tab sets the steps and the CFG for each.
 - MiniMax Music 3 is the heaviest: its language model alone takes 7.7 GB. With less VRAM than that it still works, but composes several times slower. ACE-Step 1.5 turbo, YuE2 and ACE Music v1 Flash are the light ones.
 - Without lyrics, ACE-Step 1.5 tends to end the song a few seconds before the length you ask for.

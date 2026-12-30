@@ -13,6 +13,7 @@ from gradio.data_classes import FileData  # noqa: E402
 
 from forge_music.contracts import Analysis, LoraCard, ModelFile, Progress, Track  # noqa: E402
 from forge_music.families import FAMILIES, SCORE  # noqa: E402
+from forge_music.infotext import details  # noqa: E402
 from forge_music.ui import COMMON, Missing, MusicTab  # noqa: E402
 
 
@@ -74,6 +75,15 @@ class MusicTabTest(unittest.TestCase):
                 self.assertEqual(reused[self.tab.seed], 8)
                 self.assertEqual(reused[self.tab.style]["value"], "jazz trio")
                 self.assertEqual(reused[self.tab.length]["maximum"], FAMILIES[key].max_length)
+
+    def test_the_sampler_of_yue2(self):
+        sampler = self.control("sampler", "yue2")
+        values = self.values("yue2")
+        self.assertEqual(self.tab._request(*values).settings["sampler"], "dpm_2")
+        values[len(COMMON) + [component for _, _, component in self.tab.controls].index(sampler)] = "heun"
+        track = Track("a.wav", 65, 7, self.tab._request(*values))
+        self.assertEqual(self.tab._reuse(track, {})[sampler], "heun")
+        self.assertIn("Sampler: Heun", details(track))
 
     def test_write_score(self):
         steps = list(self.tab._write_score(*self.values("yue2")))

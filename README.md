@@ -3,7 +3,8 @@
 <div align="center">
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
-![Status](https://img.shields.io/badge/Status-Work_in_progress-orange)
+[![Gradio](https://img.shields.io/badge/Gradio-4.40-orange)](https://gradio.app/)
+[![Version](https://img.shields.io/badge/Version-0.0.0-brightgreen)](https://github.com/eduardoabreu81/sd-forge-music-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -11,6 +12,11 @@
 </div>
 
 Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs open music models on your own GPU, next to your image models and without touching the checkpoint you have selected.
+
+> [!Important]
+> This extension requires an up-to-date **Forge Neo** (the `neo` branch) on Gradio 4.40.
+
+## 🆕 What's New
 
 ## 🎼 Models
 
@@ -48,6 +54,8 @@ Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs op
 - Leave the lyrics empty for an instrumental.
 - With YuE2 and ACE Music v1 Flash the length is a limit: the model decides where the song ends.
 - ACE-Step 1.5 turbo is the fast one. The base and SFT models take longer and follow the style more closely: the tab sets the steps and the CFG for each.
+- MiniMax Music 3 is the heaviest: its language model alone takes 7.7 GB. With less VRAM than that it still works, but composes several times slower. ACE-Step 1.5 turbo, YuE2 and ACE Music v1 Flash are the light ones.
+- Without lyrics, ACE-Step 1.5 tends to end the song a few seconds before the length you ask for.
 - To change the strength of a LoRA, change the number in the style: `<lora:name:0.6>`. The 🛠 on a card sets the one it starts with.
 - A LoRA made for the 2B model does not work with the XL one, and the other way around.
 - Songs go to `output/music`. Change the folder and the format in **Settings > Music**.

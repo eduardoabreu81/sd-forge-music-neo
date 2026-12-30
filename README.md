@@ -31,6 +31,8 @@ Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs op
 - **Songs you can compare and repeat** - all come out at the same loudness, and the style, lyrics, seed and settings are saved inside the FLAC, WAV or MP3
 - **Made for small GPUs too** - models move between VRAM and system RAM as needed, and INT8 files work
 
+Full version history: [Changelog](https://github.com/eduardoabreu81/sd-forge-music-neo/wiki/Changelog) on the wiki.
+
 ## 🎼 Models
 
 | Model | What it does here | Download | License of the weights |

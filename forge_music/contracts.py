@@ -11,10 +11,19 @@ class ModelFile:
     family: str
     size: int  # bytes, with the text encoder and the VAE it needs
     missing: tuple[str, ...] = ()  # what has to be downloaded before it can sing
+    variant: str = ""  # for a family whose models want other settings, which one it is
 
     @property
     def label(self) -> str:
         return self.name.rsplit(".", 1)[0]
+
+
+@dataclass(frozen=True)
+class Loras:
+    """The LoRAs that fit a model."""
+
+    choices: tuple[tuple[str, float], ...] = ()  # each with the strength to start from
+    note: str = ""
 
 
 @dataclass
@@ -32,6 +41,7 @@ class Request:
     reference: str | None = None
     reference_use: str | None = None
     settings: dict = field(default_factory=dict)
+    loras: list[tuple[str, float]] = field(default_factory=list)  # names and strengths
 
 
 @dataclass
@@ -60,6 +70,9 @@ class Engine(Protocol):
     can_analyze: bool  # whether analyze() works
 
     def models(self) -> list[ModelFile]: ...
+
+    def loras(self, model: str) -> Loras | None:
+        """Nothing for a model that takes none."""
 
     def generate(self, request: Request) -> Iterator[Progress | Track]: ...
 

@@ -41,3 +41,50 @@ def dpm_2(velocity, x: torch.Tensor, sigmas: torch.Tensor, on_step) -> torch.Ten
         x = x + v * (after - now)
         on_step(i)
     return x
+
+
+class ProjectedGuidance:
+    """How ACE-Step 1.5 follows the prompt more closely (APG, from its own code, MIT). Plain CFG adds everything the prompt
+    changes, and burns the sound long before the 7 these models were tuned for. This one leaves out the part that only makes
+    the song louder, holds the rest under a limit, and pushes against what it did in the steps before."""
+
+    MOMENTUM, LIMIT = -0.75, 2.5
+
+    def __init__(self, scale: float):
+        self.scale = scale
+        self.past: torch.Tensor | float = 0.0
+
+    def __call__(self, wanted: torch.Tensor, without: torch.Tensor) -> torch.Tensor:
+        """Of two velocities [B, channels, frames]. Called once per step, in order."""
+        self.past = (wanted - without) + self.MOMENTUM * self.past
+        change = self.past * (self.LIMIT / self.past.norm(dim=-1, keepdim=True)).clamp_max(1)
+        along = torch.nn.functional.normalize(wanted, dim=-1)
+        return wanted + (self.scale - 1) * (change - (change * along).sum(-1, keepdim=True) * along)
+
+
+def _weights(nodes: list[float], start: float, end: float) -> list[float]:
+    """What each past velocity adds to a step from `start` to `end`: the integral of the curve through them."""
+    def basis(j, t):
+        out = 1.0
+        for k, node in enumerate(nodes):
+            if k != j:
+                out *= (t - node) / (nodes[j] - node)
+        return out
+
+    # Simpson's rule, which is exact up to the third degree
+    return [(end - start) / 6 * (basis(j, start) + 4 * basis(j, (start + end) / 2) + basis(j, end)) for j in range(len(nodes))]
+
+
+def ab3(velocity, x: torch.Tensor, sigmas: torch.Tensor, on_step) -> torch.Tensor:
+    """Adams-Bashforth of the third order: every step looks at the last three velocities. The first goes by the midpoint."""
+    levels = sigmas.tolist()
+    past: list[tuple[float, torch.Tensor]] = []
+    for i, (now, after) in enumerate(zip(levels, levels[1:])):
+        past = [*past[-2:], (now, velocity(x, now))]
+        if len(past) == 1:
+            middle = (now + after) / 2
+            x = x + velocity(x + past[0][1] * (middle - now), middle) * (after - now)
+        else:
+            x = x + sum(w * v for w, (_, v) in zip(_weights([t for t, _ in past], now, after), past))
+        on_step(i)
+    return x

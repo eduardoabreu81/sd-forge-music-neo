@@ -7,7 +7,7 @@ from pathlib import Path
 import av
 import numpy as np
 import torch
-from scipy.signal import lfilter
+from scipy.signal import lfilter, resample_poly
 
 RATE = 48000
 LOUDNESS = -14.0  # LUFS, what the streaming services play at
@@ -20,8 +20,10 @@ SHELF = ([1.53512485958697, -2.69169618940638, 1.19839281085285], [1.0, -1.69065
 HIGHPASS = ([1.0, -2.0, 1.0], [1.0, -1.99004745483398, 0.99007225036621])
 
 
-def loudness(audio: np.ndarray) -> float:
-    """Integrated loudness in LUFS of [channels, samples] at 48 kHz."""
+def loudness(audio: np.ndarray, rate: int = RATE) -> float:
+    """Integrated loudness in LUFS of [channels, samples]."""
+    if rate != RATE:
+        audio = resample_poly(audio, RATE, rate, axis=1)
     block, step = int(0.4 * RATE), int(0.1 * RATE)
     if audio.shape[1] < block:
         return -np.inf
@@ -38,16 +40,16 @@ def loudness(audio: np.ndarray) -> float:
     return float(-0.691 + 10 * np.log10(blocks[(level > -70) & (level > gate)].mean()))
 
 
-def even(audio: torch.Tensor) -> torch.Tensor:
+def even(audio: torch.Tensor, rate: int = RATE) -> torch.Tensor:
     """The song at the same loudness as any other, without clipping."""
-    level = loudness(audio.numpy())
+    level = loudness(audio.numpy(), rate)
     gain = 10 ** ((LOUDNESS - level) / 20) if np.isfinite(level) else 1.0
     peak = audio.abs().max().item()
     return audio * min(gain, PEAK / peak if peak > 0 else 1.0)
 
 
-def save(audio: torch.Tensor, path: Path, tags: dict[str, str]) -> None:
-    """[2, samples] at 48 kHz, in the format of the file name."""
+def save(audio: torch.Tensor, path: Path, tags: dict[str, str], rate: int = RATE) -> None:
+    """[2, samples], in the format of the file name."""
     codec, sample_format, bit_rate = FORMATS[path.suffix[1:]]
     path.parent.mkdir(parents=True, exist_ok=True)
     samples = audio.clamp(-1, 1).numpy()
@@ -60,12 +62,12 @@ def save(audio: torch.Tensor, path: Path, tags: dict[str, str]) -> None:
         tags = {**tags, "comment": f"{tags.get('comment', '')}\n\n{TAG}: {tags[TAG]}"}
     with av.open(str(path), "w") as out:
         out.metadata.update(tags)
-        stream = out.add_stream(codec, rate=RATE, layout="stereo")
+        stream = out.add_stream(codec, rate=rate, layout="stereo")
         stream.format = sample_format
         if bit_rate:
             stream.bit_rate = bit_rate
         frame = av.AudioFrame.from_ndarray(data, format=layout, layout="stereo")
-        frame.sample_rate, frame.time_base, frame.pts = RATE, Fraction(1, RATE), 0
+        frame.sample_rate, frame.time_base, frame.pts = rate, Fraction(1, rate), 0
         fifo = av.AudioFifo()
         fifo.write(frame)
         size = stream.codec_context.frame_size or 4096

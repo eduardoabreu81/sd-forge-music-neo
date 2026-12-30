@@ -3,7 +3,7 @@
 The Music tab is built from these descriptions alone, so a new model is a new module in this package.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # things a family can do beyond text to music
 SCORE = "score"  # writes or takes an ABC score
@@ -53,13 +53,20 @@ class Family:
     negative: bool = False
     ends_by_itself: bool = False  # the language model decides where the song ends: the length is only a limit
     features: frozenset[str] = frozenset()
+    melody_only: bool = False  # its scores can leave the chords out
+    variants: dict[str, dict] = field(default_factory=dict)  # defaults of the models of the family that want others
 
     @property
     def length_label(self) -> str:
         return "Longest length (seconds)" if self.ends_by_itself else "Length (seconds)"
 
-    def defaults(self) -> dict:
-        return {c.name: c.default for c in self.controls}
+    def defaults(self, variant: str = "") -> dict:
+        return {**{c.name: c.default for c in self.controls}, **self.variants.get(variant, {})}
+
+    @property
+    def tuned(self) -> set[str]:
+        """The controls that depend on the variant."""
+        return {name for changes in self.variants.values() for name in changes}
 
 
 def steps(default: int) -> Control:
@@ -80,3 +87,18 @@ def language_model(temperature: float, top_p: float, top_k: int, max_top_k: int,
     if repetition_penalty is None:
         return controls
     return (*controls, Control("repetition_penalty", "Composer repetition penalty", repetition_penalty, 1.0, 2.0, 0.005, advanced=True))
+
+
+PLAN_MARK = "%plan "
+
+
+def with_plan(plan: str, score: str) -> str:
+    """A score that carries the plan of its song, in comments of the ABC notation."""
+    return "".join(f"{PLAN_MARK}{line}\n" for line in plan.splitlines()) + score
+
+
+def split_plan(score: str) -> tuple[str, str]:
+    """The plan and the score of with_plan()."""
+    lines = score.splitlines(keepends=True)
+    plan = "".join(line[len(PLAN_MARK):] for line in lines if line.startswith(PLAN_MARK))
+    return plan, "".join(line for line in lines if not line.startswith(PLAN_MARK))

@@ -12,7 +12,7 @@ def fill(shapes: dict[str, tuple], scale: float = 0.5) -> dict[str, torch.Tensor
         value = torch.randn(tuple(shape), generator=generator)
         if len(shape) > 1:
             value = value * scale / (value[0].numel() ** 0.5)
-        elif name.endswith("norm.weight") or name.endswith("_norm.weight") or name.endswith("layernorm.weight"):
+        elif name.endswith(("norm.weight", "scale", "decay")):  # near one, as in a trained model
             value = 1 + 0.1 * value
         else:
             value = value * 0.1

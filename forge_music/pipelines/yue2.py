@@ -28,7 +28,7 @@ class YuE2Pipeline(Pipeline):
 
     @cached_property
     def vae(self):
-        return Vae(self.parts["vae"])
+        return Vae.oobleck(self.parts["vae"])
 
     def _write(self, song: list[int], limit: int, seed: int, draw: yue2.Draw, on_token, nothing=None, **options) -> list[int]:
         dtype, config = loading.compute_dtype(), self.composer.model.config

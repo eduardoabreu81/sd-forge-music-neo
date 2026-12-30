@@ -11,5 +11,6 @@ YUE2 = Family(
     weights_license="non-commercial (CC BY-NC 4.0)",
     ends_by_itself=True,
     features=frozenset({SCORE}),
+    melody_only=True,
     controls=(steps(32), *language_model(temperature=1.0, top_p=0.95, top_k=100, max_top_k=1000, repetition_penalty=1.2)),
 )

@@ -14,6 +14,20 @@ CHUNK = 128  # latent frames at a time: larger ones are no faster
 WORKING_MEMORY = (CHUNK + 2 * OVERLAP) * 11 * 2**20  # measured with ACE-Step's, the larger of the two
 
 
+def in_pieces(decoder, latent: torch.Tensor, ratio: int, chunk: int, on_chunk=None) -> torch.Tensor:
+    """Decodes a song of any length a stretch at a time. They join without a seam. `ratio`: samples per latent frame."""
+    frames = latent.shape[-1]
+    out = torch.empty(latent.shape[0], 2, frames * ratio, dtype=torch.float32)
+    for start in range(0, frames, chunk):
+        end = min(start + chunk, frames)
+        left, right = max(0, start - OVERLAP), min(frames, end + OVERLAP)
+        piece = decoder(latent[..., left:right])
+        out[..., start * ratio:end * ratio] = piece[..., (start - left) * ratio:(end - left) * ratio].float().cpu()
+        if on_chunk is not None:
+            on_chunk(end / frames)
+    return out
+
+
 class Snake(nn.Module):
     def __init__(self, channels):
         super().__init__()
@@ -64,6 +78,8 @@ class Level(nn.Module):
 
 
 class Oobleck(nn.Module):
+    working_memory = WORKING_MEMORY
+
     def __init__(self, channels: list[int], strides: list[int], latent: int = 64, audio: int = 2):
         """`channels` of every level from the audio to the latent, one more than `strides`."""
         super().__init__()
@@ -93,22 +109,19 @@ class Oobleck(nn.Module):
         return torch.cat(out, dim=-1)
 
     def decode(self, latent: torch.Tensor, chunk: int = CHUNK, on_chunk=None) -> torch.Tensor:
-        """[B, 2, samples] on the CPU. A long song goes through in pieces, which join without a seam."""
-        frames = latent.shape[-1]
-        out = torch.empty(latent.shape[0], 2, frames * self.ratio, dtype=torch.float32)
-        for start in range(0, frames, chunk):
-            end = min(start + chunk, frames)
-            left, right = max(0, start - OVERLAP), min(frames, end + OVERLAP)
-            piece = self.decoder(latent[..., left:right])
-            out[..., start * self.ratio:end * self.ratio] = piece[..., (start - left) * self.ratio:(end - left) * self.ratio].float().cpu()
-            if on_chunk is not None:
-                on_chunk(end / frames)
-        return out
+        """[B, 2, samples] on the CPU."""
+        return in_pieces(self.decoder, latent, self.ratio, chunk, on_chunk)
+
+
+def _usual(names: dict) -> dict:
+    """With the names weight norm used to have. Newer PyTorch gives it others, and the all-in-one checkpoint has those."""
+    new = {"parametrizations.weight.original0": "weight_g", "parametrizations.weight.original1": "weight_v"}
+    return {next((k[:-len(a)] + b for a, b in new.items() if k.endswith(a)), k): v for k, v in names.items()}
 
 
 def plain_weights(sd: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
     """The state dict with weight norm folded into ordinary weights."""
-    out = {}
+    sd, out = _usual(sd), {}
     for key, value in sd.items():
         if key.endswith(".weight_g"):
             continue
@@ -123,7 +136,7 @@ def plain_weights(sd: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
 
 def shape_of(shapes: dict[str, tuple]) -> tuple[list[int], list[int]]:
     """Channels and strides, from the shapes of the weights: decoder.layers.N.layers.1 goes from the latent to the audio."""
-    channels, strides = [], []
+    shapes, channels, strides = _usual(shapes), [], []
     level = 1
     while (key := f"decoder.layers.{level}.layers.1.weight_v") in shapes:
         wide, narrow, kernel = shapes[key]

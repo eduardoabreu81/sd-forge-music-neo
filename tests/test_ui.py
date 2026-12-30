@@ -9,16 +9,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import gradio as gr  # noqa: E402
 
-from forge_music.contracts import Analysis, ModelFile, Progress, Track  # noqa: E402
+from forge_music.contracts import Analysis, Loras, ModelFile, Progress, Track  # noqa: E402
 from forge_music.families import FAMILIES, SCORE  # noqa: E402
-from forge_music.ui import COMMON, Missing, MusicTab  # noqa: E402
+from forge_music.ui import COMMON, LORA_ROWS, Missing, MusicTab  # noqa: E402
 
 
 class Engine:
     can_analyze = True
 
     def models(self):
-        return [ModelFile(f"{key}.safetensors", key, 10**9) for key in FAMILIES]
+        return [*(ModelFile(f"{key}.safetensors", key, 10**9, variant=next(iter(f.variants), "")) for key, f in FAMILIES.items()),
+                ModelFile("ace_sft.safetensors", "ace_step_15", 10**9, variant="sft")]
+
+    def loras(self, model):
+        return Loras((("phonk", 1.0), ("dnb", 0.2)), "a note") if model and model.startswith("ace_s") else None
 
     def generate(self, request):
         yield Progress(0.5, "half")
@@ -39,10 +43,11 @@ class MusicTabTest(unittest.TestCase):
             self.tab = MusicTab(Engine())
             self.tab.build()
 
-    def values(self, key, **common):
+    def values(self, key, loras=(), **common):
         given = {"model": f"{key}.safetensors", "style": "jazz trio", "lyrics": "[Verse]", "negative": "noise", "length": 40, "songs": 2,
                  "seed": 7, "reference": None, "reference_use": "", "score": "X:1", "score_mode": "full"} | common
-        return [*(given[name] for name in COMMON), *(control.default for _, control, _ in self.tab.controls)]
+        rows = [*loras, *[("", 1.0)] * (LORA_ROWS - len(loras))]
+        return [*(given[name] for name in COMMON), *(value for row in rows for value in row), *(control.default for _, control, _ in self.tab.controls)]
 
     def test_request_holds_only_what_the_family_takes(self):
         for key, family in FAMILIES.items():
@@ -61,9 +66,10 @@ class MusicTabTest(unittest.TestCase):
                 self.assertTrue(all(len(step) == len(outputs) for step in steps))
                 tracks = steps[-2][outputs["tracks"]]
                 self.assertEqual([t.seed for t in tracks], [8, 7])
-                reused = self.tab._reuse(tracks[0])
-                self.assertEqual(len(reused), len(COMMON) + len(self.tab.controls))
-                self.assertEqual(reused[COMMON.index("seed")], 8)
+                reused = self.tab._reuse(tracks[0], {})
+                self.assertEqual(reused[self.tab.seed], 8)
+                self.assertEqual(reused[self.tab.style]["value"], "jazz trio")
+                self.assertEqual(reused[self.tab.length]["maximum"], FAMILIES[key].max_length)
 
     def test_write_score(self):
         steps = list(self.tab._write_score(*self.values("yue2")))
@@ -74,10 +80,34 @@ class MusicTabTest(unittest.TestCase):
     def test_shape_keeps_the_length_inside_the_family(self):
         for key, family in FAMILIES.items():
             with self.subTest(family=key):
-                shape = self.tab._shape(f"{key}.safetensors", 5000)
-                self.assertEqual(shape[4]["value"], family.max_length)
-                shown = [update["visible"] for update in shape[9:]]
-                self.assertEqual(shown, [group == key for group, _ in self.tab.groups])
+                shape = self.tab._shape(f"{key}.safetensors", 5000, {})
+                self.assertEqual(shape[self.tab.length]["value"], family.max_length)
+                self.assertEqual([name for name, group in self.tab.groups if shape[group]["visible"]], [name for name, _ in self.tab.groups if name == key])
+
+    def control(self, name, key="ace_step_15"):
+        return next(component for family, c, component in self.tab.controls if (family, c.name) == (key, name))
+
+    def test_settings_follow_the_kind_of_model(self):
+        turbo, sft = "ace_step_15.safetensors", "ace_sft.safetensors"
+        steps = self.control("steps")
+        shape = self.tab._shape(sft, 60, {"ace_step_15": "turbo"})
+        self.assertEqual((shape[steps], shape[self.control("cfg")], shape[self.control("shift")]), (50, 7.0, 1.0))
+        self.assertNotIn(steps, self.tab._shape(sft, 60, shape[self.tab.variants]))  # the same kind again: what the user set stays
+        self.assertEqual(self.tab._shape(turbo, 60, shape[self.tab.variants])[steps], 8)
+        self.assertNotIn(steps, self.tab._shape("yue2.safetensors", 60, shape[self.tab.variants]))
+
+    def test_loras(self):
+        tab, ace = self.tab, "ace_step_15.safetensors"
+        self.assertEqual(tab._pick_lora(ace, "dnb")[0], 0.2)
+        self.assertTrue(tab._pick_lora(ace, "dnb")[1]["visible"])
+        request = tab._request(*self.values("ace_step_15", loras=[("dnb", 0.3), ("", 1.0), ("gone", 1.0), ("phonk", 0.0)]))
+        self.assertEqual(request.loras, [("dnb", 0.3)])
+        self.assertEqual(tab._request(*self.values("yue2", loras=[("dnb", 0.3)])).loras, [])
+        reused = tab._reuse(Track("a.wav", 5, 1, request), {})
+        (first, name, strength), (second, *_), (third, *_) = tab.lora_rows[:3]
+        self.assertEqual((reused[name]["value"], reused[strength]), ("dnb", 0.3))
+        self.assertEqual([reused[row]["visible"] for row in (first, second, third)], [True, True, False])
+        self.assertFalse(tab._shape("yue2.safetensors", 60, {})[tab.lora_block]["visible"])
 
     def test_mistakes_are_explained(self):
         for wrong in ({"style": " "}, {"model": "missing"}, {"reference_use": "cover"}):

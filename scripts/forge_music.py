@@ -23,6 +23,10 @@ def folders():
             *shared.cmd_opts.vae_dirs, *shared.cmd_opts.text_encoder_dirs]
 
 
+def lora_folders():
+    return [shared.cmd_opts.lora_dir, *shared.cmd_opts.lora_dirs, os.path.join(paths.models_path, "Music")]
+
+
 def output():
     folder = Path(shared.opts.forge_music_output or os.path.join(default_output_dir, "music"))
     return folder if folder.is_absolute() else Path(paths.data_path) / folder
@@ -33,7 +37,7 @@ def tab():
         from forge_music.engine import ForgeEngine
         from forge_music.ui import MusicTab
 
-        engine = ForgeEngine(folders, output, lambda: shared.opts.forge_music_format)
+        engine = ForgeEngine(folders, lora_folders, output, lambda: shared.opts.forge_music_format)
         with gr.Blocks(analytics_enabled=False) as blocks:
             MusicTab(engine).build()
         # Forge keeps defaults in ui-config.json under the label of a component: "Steps" of one model would become the default

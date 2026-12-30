@@ -24,6 +24,8 @@ ACE_STEP_15 = Family(
     max_length=600,
     weights_license="MIT",
     features=frozenset({TIMBRE, COVER}),
+    # the defaults below are for turbo: the others were not distilled, and need the steps and the guidance
+    variants={"turbo": {}, "base": dict(steps=50, cfg=7.0, shift=1.0), "sft": dict(steps=50, cfg=7.0, shift=1.0)},
     controls=(
         Control("bpm", "BPM", 120, 10, 300, 1),
         Control("time_signature", "Time signature", "4", choices=(("2/4", "2"), ("3/4", "3"), ("4/4", "4"), ("6/8", "6"))),
@@ -60,7 +62,7 @@ ACE_MUSIC_FLASH = Family(
     style_hint="Describe the song in full sentences",
     length=60,
     max_length=600,
-    weights_license="ACE Music Community License",
+    weights_license="ACE Music v1 Flash Community License",
     ends_by_itself=True,
     features=frozenset({SCORE}),
     controls=(

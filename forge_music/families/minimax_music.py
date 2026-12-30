@@ -8,7 +8,7 @@ MINIMAX_MUSIC_3 = Family(
     style_hint="Describe the song in full sentences",
     length=60,
     max_length=360,
-    weights_license="see the model page",
+    weights_license="MiniMax-Music3 Community License",
     ends_by_itself=True,
     controls=(
         steps(30),

@@ -30,7 +30,7 @@ class LMConfig:
 
 def config_of(shapes: dict[str, tuple], **fixed) -> LMConfig:
     """The size of a model, from the shapes of its weights (named as in LanguageModel)."""
-    vocab_size, hidden_size = shapes["embed_tokens.weight"]
+    vocab_size, hidden_size = shapes.get("embed_tokens.weight", (0,))[0], shapes["norm.weight"][0]
     merged = "layers.0.self_attn.qkv_proj.weight" in shapes
     kv, dim = LMConfig.num_kv_heads, LMConfig.head_dim
     heads = shapes["layers.0.self_attn.qkv_proj.weight"][0] // dim - 2 * kv if merged else shapes["layers.0.self_attn.q_proj.weight"][0] // dim
@@ -150,32 +150,41 @@ class HostEmbedding(nn.Module):
         return nn.functional.embedding(ids.cpu(), self.weight).to(ids.device)
 
 
-class LanguageModel(nn.Module):
+class Backbone(nn.Module):
+    """The layers, without a vocabulary."""
+
     def __init__(self, c: LMConfig):
         super().__init__()
         self.config = c
-        self.embed_tokens = nn.Embedding(c.vocab_size, c.hidden_size)
         self.layers = nn.ModuleList([Block(c) for _ in range(c.num_layers)])
         self.norm = nn.RMSNorm(c.hidden_size, eps=c.eps)
-        if c.lm_head:
-            self.lm_head = nn.Linear(c.hidden_size, c.vocab_size, bias=False)
 
-    def forward(self, ids: torch.Tensor, dtype: torch.dtype, cache: KVCache | None = None, padding: torch.Tensor | None = None) -> torch.Tensor:
-        """Hidden states of `ids` [B, L]. `padding` covers everything seen so far, the cache included."""
-        n = ids.shape[1]
+    def run(self, x: torch.Tensor, cache: KVCache | None = None, padding: torch.Tensor | None = None) -> torch.Tensor:
+        """Hidden states of the embeddings [B, L, size]. `padding` covers everything seen so far, the cache included."""
+        n = x.shape[1]
         start = cache.length if cache is not None else 0
         # rotary positions are relative: prompts padded on the left need no positions of their own
-        rope = rotary(torch.arange(start, start + n, device=ids.device)[None], self.config.head_dim, self.config.theta)
+        rope = rotary(torch.arange(start, start + n, device=x.device)[None], self.config.head_dim, self.config.theta)
         padded = padding is not None and not bool(padding.all())
         if n > 1:
             mask = prefill_mask(padding) if padded else None
         else:
             mask = padding[:, None, None, :] if padded else None
 
-        x = self.embed_tokens(ids).to(dtype)
         for i, layer in enumerate(self.layers):
             extend = None if cache is None else lambda k, v, i=i: cache.append(i, k, v)
             x = layer(x, rope, mask, n > 1 and mask is None, extend)
         if cache is not None:
             cache.length += n
         return self.norm(x)
+
+
+class LanguageModel(Backbone):
+    def __init__(self, c: LMConfig):
+        super().__init__(c)
+        self.embed_tokens = nn.Embedding(c.vocab_size, c.hidden_size)
+        if c.lm_head:
+            self.lm_head = nn.Linear(c.hidden_size, c.vocab_size, bias=False)
+
+    def forward(self, ids: torch.Tensor, dtype: torch.dtype, cache: KVCache | None = None, padding: torch.Tensor | None = None) -> torch.Tensor:
+        return self.run(self.embed_tokens(ids).to(dtype), cache, padding)

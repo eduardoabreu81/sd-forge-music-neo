@@ -10,7 +10,7 @@ from ..native import ace_composer, loading, sampling
 from ..native.ace_step15 import FRAMES_PER_SECOND, AceStep15, Config
 from ..native.lm import KVCache
 from ..native.tokenizers import qwen3
-from .base import Pipeline, Report, Vae, language_model
+from .base import Pipeline, Report, Vae, language_model, read_lora
 
 VOICE_SECONDS = 30  # of the reference, for its timbre
 MEMORY_PER_FRAME = 0.1 * 2**20  # of the transformer, in 16 bits
@@ -23,7 +23,7 @@ class AceStep15Pipeline(Pipeline):
 
     @cached_property
     def composer(self):
-        return language_model("ACE-Step language model", self.parts["composer"], host_embedding=True)
+        return language_model("ACE-Step language model", self.parts["composer"], on_host=("embed_tokens",))
 
     @cached_property
     def dit(self):
@@ -32,7 +32,7 @@ class AceStep15Pipeline(Pipeline):
 
     @cached_property
     def vae(self):
-        return Vae(self.parts["vae"])
+        return Vae.oobleck(self.parts["vae"])
 
     def _encode(self, prompts: ace_composer.Prompts) -> tuple[torch.Tensor, torch.Tensor]:
         encode = qwen3().encode
@@ -75,18 +75,18 @@ class AceStep15Pipeline(Pipeline):
 
         steps, guidance = int(s["steps"]), float(s["cfg"])
         report.stage("Playing", 0.5 if composes else 0.05, 0.4 if composes else 0.85)
+        self.dit.set_loras(self.loras, read_lora)
         self.dit.to_gpu(frames * MEMORY_PER_FRAME * (1 if loading.compute_dtype().itemsize == 2 else 2) + 256 * 2**20)
         model, device, dtype = self.dit.model, loading.device(), loading.compute_dtype()
         given = {k: v.to(device) for k, v in given.items()}
         condition = model.condition(style.to(device, dtype), lyrics.to(device, dtype), frames, **given)
         nothing = model.unconditional(condition) if guidance != 1 else None
 
+        guide = sampling.ProjectedGuidance(guidance)
+
         def velocity(x, sigma):
             v = model(x.to(dtype), sigma, condition).float()
-            if nothing is None:
-                return v
-            without = model(x.to(dtype), sigma, nothing).float()
-            return without + guidance * (v - without)
+            return v if nothing is None else guide(v, model(x.to(dtype), sigma, nothing).float())
 
         latent = sampling.euler(velocity, sampling.noise((1, 64, frames), seed).to(device), sampling.simple(steps, float(s["shift"])),
                                 lambda i: report.at(i + 1, steps, " steps"))

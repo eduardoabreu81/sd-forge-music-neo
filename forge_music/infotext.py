@@ -17,6 +17,8 @@ def details(track: Track) -> str:
     # an advanced setting left at its default says nothing about the song
     parts += [f"{c.label}: {c.text(r.settings[c.name])}" for c in FAMILIES[r.family].controls
               if c.name in r.settings and not (c.advanced and r.settings[c.name] == c.default)]
+    if r.loras:
+        parts.append("LoRA: " + ", ".join(f"{name} ({strength:g})" for name, strength in r.loras))
     return ", ".join(parts)
 
 

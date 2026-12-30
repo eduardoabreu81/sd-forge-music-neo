@@ -1,5 +1,7 @@
 """Weights from a file into a network on Forge Neo's memory manager."""
 
+import logging
+
 import torch
 from backend import memory_management, utils
 from backend.operations import using_forge_operations
@@ -9,7 +11,9 @@ from safetensors import safe_open
 from transformers.modeling_utils import no_init_weights
 
 from ..library import Part
+from .loras import patches
 
+logger = logging.getLogger("forge_music")
 PLAIN = (torch.bfloat16, torch.float16, torch.float32)
 
 
@@ -20,6 +24,11 @@ def device() -> torch.device:
 def compute_dtype() -> torch.dtype:
     """bf16 where the GPU has it. RTX 20 and older do not, and fp16 is too narrow for these models: they get fp32."""
     return torch.bfloat16 if memory_management.should_use_bf16(device()) else torch.float32
+
+
+def half_dtype() -> torch.dtype:
+    """For a network that is fine in fp16, which every GPU has."""
+    return torch.float16 if memory_management.should_use_fp16(device()) else torch.float32
 
 
 def weights(part: Part) -> dict[str, torch.Tensor]:
@@ -43,7 +52,26 @@ class Network:
         load_state_dict(self.model, sd, log_name=name)
         if finish is not None:
             finish(self.model)
-        self.patcher = ModelPatcher(self.model, load_device=device(), offload_device=cpu)
+        self._plain = ModelPatcher(self.model, load_device=device(), offload_device=cpu)
+        self.patcher = self._plain
+        self._loras: list = []
+
+    def set_loras(self, loras: list, read) -> None:
+        """Puts these files on, each with its strength, and takes off any other. `read(file)` gives its weights and its scale.
+        Forge merges them when the network goes to the GPU, and gives the weights back when it leaves."""
+        if loras == self._loras:
+            return
+        patcher = self._plain.clone()
+        keys = list(self.model.state_dict())
+        for file, strength in loras:
+            weights, scale = read(file)
+            found, rest = patches(weights, keys, scale)
+            if not found:
+                raise ValueError(f"The LoRA {file.path.name} has nothing for this model")
+            if rest:
+                logger.warning(f"{file.path.name}: {len(rest)} weights have no place in this model, such as {rest[0]}")
+            patcher.add_patches(found, strength)
+        self.patcher, self._loras = patcher, list(loras)
 
     def to_gpu(self, working_memory: float) -> None:
         """Loads it, or the part of it that leaves `working_memory` bytes free."""

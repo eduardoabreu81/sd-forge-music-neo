@@ -15,7 +15,7 @@ from modules.call_queue import queue_lock
 from modules_forge import main_thread
 
 from . import audio, infotext, library
-from .contracts import Analysis, ModelFile, Progress, Request, Track
+from .contracts import Analysis, Loras, ModelFile, Progress, Request, Track
 from .pipelines import PIPELINES
 from .pipelines.base import Pipeline, Report, Stopped
 
@@ -25,8 +25,9 @@ logger = logging.getLogger("forge_music")
 class ForgeEngine:
     can_analyze = False
 
-    def __init__(self, folders: Callable[[], Iterable], output: Callable[[], Path], extension: Callable[[], str]):
-        self._folders, self._output, self._extension = folders, output, extension
+    def __init__(self, folders: Callable[[], Iterable], lora_folders: Callable[[], Iterable], output: Callable[[], Path], extension: Callable[[], str]):
+        self._folders, self._lora_folders, self._output, self._extension = folders, lora_folders, output, extension
+        self._loras: dict[str, library.LoraFile] = {}
         self._library: dict[str, library.Model] = {}
         self._loaded: tuple[str, Pipeline] | None = None
         self._stop = False
@@ -34,7 +35,21 @@ class ForgeEngine:
     def models(self) -> list[ModelFile]:
         found = library.scan(self._folders())
         self._library = {name: m for name, m in found.items() if m.file.family in PIPELINES}
+        self._loras = library.loras(self._lora_folders())
         return [m.file for m in self._library.values()]
+
+    def loras(self, model: str) -> Loras | None:
+        found = self._library.get(model)
+        if found is None or not found.width:
+            return None
+        family, size = found.file.family, library.size_name(found.file.family, found.width)
+        ours = {name: lora for name, lora in self._loras.items() if lora.family == family}
+        fit = {name: lora for name, lora in ours.items() if lora.width == found.width}
+        others = sorted({library.size_name(family, lora.width) for lora in ours.values() if lora.width != found.width})
+        note = "" if fit else f"No LoRA for the {size} model. Put them in the LoRA folder of Forge Neo, or in models/Music."
+        if others:
+            note = f"{note} {len(ours) - len(fit)} more only work with the {' or '.join(others)} model.".strip()
+        return Loras(tuple((name, float(lora.settings()[1] or 1.0)) for name, lora in fit.items()), note)
 
     def stop(self) -> None:
         self._stop = True
@@ -114,14 +129,18 @@ class ForgeEngine:
 
     def _songs(self, request: Request, tell) -> None:
         pipeline = self._pipeline(request.model)
+        gone = [name for name, _ in request.loras if name not in self._loras]
+        if gone:
+            raise ValueError(f"The LoRA {gone[0]} is not in the folders any more")
+        pipeline.loras = [(self._loras[name], strength) for name, strength in request.loras]
         first = self._seed(request)
         for i in range(request.songs):
             seed = (first + i) % 2**64
             report = self._report(tell, i, request.songs)
-            sound = audio.even(pipeline.sing(request, seed, report))
-            track = Track("", sound.shape[-1] / audio.RATE, seed, request)
+            sound = audio.even(pipeline.sing(request, seed, report), pipeline.rate)
+            track = Track("", sound.shape[-1] / pipeline.rate, seed, request)
             path = self._name(seed)
-            audio.save(sound, path, infotext.tags(track))
+            audio.save(sound, path, infotext.tags(track), pipeline.rate)
             track.path = str(path)
             tell(track)
 

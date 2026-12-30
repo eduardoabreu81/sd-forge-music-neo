@@ -50,7 +50,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/sd-forge-mus
 - **LoRAs for ACE-Step 1.5, as in txt2img.** Click a card in the **LoRA** tab and `<lora:name:strength>` goes to the style, with the words the LoRA needs. DoRAs work too, and only the ones made for the size of your model are shown.
 - **Hear a LoRA before using it.** Keep any song as its sample and play it from the card. The cover, the words, the strength and your notes are kept there too.
 - **Compare by ear.** Every song comes out at the same loudness, and you can keep one next to the next.
-- **Nothing is lost.** Style, lyrics, seed and settings are saved inside the FLAC, WAV or MP3 file.
+- **Nothing is lost.** Style, lyrics, seed and settings are saved inside the FLAC, WAV or MP3 file, and in a `.json` file next to it.
 - **Made for small GPUs too.** The models move between VRAM and system RAM as Forge's own do, and INT8 files work.
 
 ## 📦 Installation

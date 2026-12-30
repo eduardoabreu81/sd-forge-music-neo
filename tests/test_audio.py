@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -47,6 +48,10 @@ class AudioTest(unittest.TestCase):
                         self.assertLess((back - sound).abs().max().item(), closest)
                     found = audio.tags(str(path))
                     self.assertEqual((found.get("seed"), found.get("lyrics")), (42, request.lyrics))
+                    infotext.beside(track, path)
+                    text = path.with_suffix(".json").read_text(encoding="utf-8")
+                    self.assertEqual(json.loads(text), found)
+                    self.assertIn("coração 雪", text)
                     self.assertEqual(audio.load(str(path), 1.0).shape[-1], audio.RATE)
 
 

@@ -149,6 +149,7 @@ class ForgeEngine:
             track = Track("", sound.shape[-1] / pipeline.rate, seed, request)
             path = self._name(seed)
             audio.save(sound, path, infotext.tags(track), pipeline.rate)
+            infotext.beside(track, path)
             track.path = str(path)
             tell(track)
 

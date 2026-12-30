@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import asdict
+from pathlib import Path
 
 from .contracts import Request, Track
 from .families import FAMILIES
@@ -21,9 +22,19 @@ def details(track: Track) -> str:
     return ", ".join(parts)
 
 
+def recipe(track: Track, indent: int | None = None) -> str:
+    """All that is needed to make this one song again, as JSON."""
+    return json.dumps({**asdict(track.request), "seed": track.seed, "songs": 1}, ensure_ascii=False, indent=indent)
+
+
 def tags(track: Track) -> dict[str, str]:
     from .audio import TAG
 
     r: Request = track.request
     comment = "\n\n".join(filter(None, (written(r.style, r.loras), r.lyrics.strip(), details(track))))
-    return {"title": r.style.splitlines()[0][:80], "comment": comment, TAG: json.dumps({**asdict(r), "seed": track.seed, "songs": 1}, ensure_ascii=False)}
+    return {"title": r.style.splitlines()[0][:80], "comment": comment, TAG: recipe(track)}
+
+
+def beside(track: Track, song: Path) -> None:
+    """The same settings in a file next to the song, for who wants to read them without a player."""
+    song.with_suffix(".json").write_text(recipe(track, indent=2) + "\n", encoding="utf-8")

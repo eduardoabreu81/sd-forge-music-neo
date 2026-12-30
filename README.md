@@ -26,7 +26,8 @@ Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs op
 - **One tab, one model list.** The controls change with the model, and the files are recognized by what is in them, not by their names.
 - **Editable scores.** YuE2 and ACE Music v1 Flash write the music as ABC notation. Change what you like and generate from it.
 - **Covers and timbre.** Give ACE-Step 1.5 a song and it sings it again in another style, or borrows only its sound.
-- **LoRAs for ACE-Step 1.5.** Up to four at a time, each with its strength, DoRAs included. The list shows only the ones made for the size of your model, and starts each at the strength its author recommends when the file says it.
+- **LoRAs for ACE-Step 1.5, as in txt2img.** Click a card in the **LoRA** tab and `<lora:name:strength>` goes to the style, with the words the LoRA needs. DoRAs work too, and only the ones made for the size of your model are shown.
+- **Hear a LoRA before using it.** Keep any song as its sample and play it from the card. The cover, the words, the strength and your notes are kept there too.
 - **Compare by ear.** Every song comes out at the same loudness, and you can keep one next to the next.
 - **Nothing is lost.** Style, lyrics, seed and settings are saved inside the FLAC, WAV or MP3 file.
 - **Made for small GPUs too.** The models move between VRAM and system RAM as Forge's own do, and INT8 files work.
@@ -39,7 +40,7 @@ Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs op
 
 **ACE-Step 1.5** needs four files: a diffusion model (`acestep_v1.5_turbo`), the text encoder (`qwen_0.6b_ace15`), a language model (`qwen_1.7b_ace15`) and the VAE (`ace_1.5_vae`). The `ace_step_1.5_turbo_aio` checkpoint has them all in one. **YuE2** and **ACE Music v1 Flash** are a single file each: `yue2_3b_int8_convrot` and `ace_music_v1_flash_int8_convrot`. **MiniMax Music 3** needs three: `minimax_music3_dit_int8_convrot`, `minimax_music3_text_encoder_pruned_int8_convrot` and `minimax_music3_dav`.
 
-**LoRAs** go to the usual LoRA folder of Forge Neo, or to `models/Music`. If one comes with a `.json` file, keep it next to it: it holds the right strength.
+**LoRAs** go to `models/Music`. The usual LoRA folder of Forge Neo works too, but there they also show up among the LoRAs for images. If one comes with a `.json` file, keep it next to it: it can hold the right words and strength.
 
 ## 💡 Tips
 
@@ -47,6 +48,7 @@ Write a style and lyrics, get a song. A **Music** tab for Forge Neo that runs op
 - Leave the lyrics empty for an instrumental.
 - With YuE2 and ACE Music v1 Flash the length is a limit: the model decides where the song ends.
 - ACE-Step 1.5 turbo is the fast one. The base and SFT models take longer and follow the style more closely: the tab sets the steps and the CFG for each.
+- To change the strength of a LoRA, change the number in the style: `<lora:name:0.6>`. The 🛠 on a card sets the one it starts with.
 - A LoRA made for the 2B model does not work with the XL one, and the other way around.
 - Songs go to `output/music`. Change the folder and the format in **Settings > Music**.
 

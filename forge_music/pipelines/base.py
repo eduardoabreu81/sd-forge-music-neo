@@ -79,7 +79,7 @@ class Pipeline:
 
 
 def read_lora(file: LoraFile) -> tuple[dict[str, torch.Tensor], float | None]:
-    return loading.weights(Part(file.path)), file.settings()[0]
+    return loading.weights(Part(file.path)), file.scale()
 
 
 def keep_on_host(model, *names: str) -> None:

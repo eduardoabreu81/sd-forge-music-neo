@@ -135,7 +135,7 @@ class LoraFilesTest(unittest.TestCase):
             (folder / "adapter_config.json").write_text(json.dumps({"r": 64, "lora_alpha": 1}))  # of which of them? nobody knows
             found = library.loras([folder])
             self.assertEqual({k: v.width for k, v in found.items()}, {"dnb": 2048, "house": 2560, "lokr": 2560})
-            self.assertEqual({k: v.settings() for k, v in found.items()}, {"dnb": (2.0, 0.2), "house": (8.0, None), "lokr": (None, None)})
+            self.assertEqual({k: v.scale() for k, v in found.items()}, {"dnb": 2.0, "house": 8.0, "lokr": None})
             self.assertEqual(library.size_name("ace_step_15", 2560), "XL")
 
 

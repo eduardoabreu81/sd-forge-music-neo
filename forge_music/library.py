@@ -8,6 +8,7 @@ import os
 import struct
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from itertools import chain, count
 from pathlib import Path
 
 from .contracts import ModelFile
@@ -62,8 +63,8 @@ class LoraFile:
     family: str
     width: int
 
-    def settings(self) -> tuple[float | None, float | None]:
-        """Alpha / rank, and the strength its author recommends, if a configuration came with it."""
+    def author(self) -> dict:
+        """The configuration it came with, or nothing."""
         folder = self.path.parent
         places = [folder / f"{self.path.stem}{end}" for end in (".metadata.json", ".adapter_config.json", "_config.json")]
         if sum(p.suffix.lower() in SUFFIXES for p in folder.iterdir()) == 1:
@@ -73,12 +74,16 @@ class LoraFile:
                 found = json.loads(place.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            training = found.get("training") or {}
-            rank, alpha = found.get("r") or training.get("rank"), found.get("lora_alpha") or training.get("alpha")
-            strength = (found.get("inference") or {}).get("recommended_strength")
-            if rank and alpha:
-                return alpha / (rank**0.5 if found.get("use_rslora") else rank), strength
-        return None, None
+            if isinstance(found, dict):
+                return found
+        return {}
+
+    def scale(self) -> float | None:
+        """Alpha / rank, if the configuration has them."""
+        found = self.author()
+        training = found.get("training") or {}
+        rank, alpha = found.get("r") or training.get("rank"), found.get("lora_alpha") or training.get("alpha")
+        return alpha / (rank**0.5 if found.get("use_rslora") else rank) if rank and alpha else None
 
 
 def _shape(path: Path, key: str) -> tuple:
@@ -237,7 +242,10 @@ def loras(folders: Iterable[str | os.PathLike]) -> dict[str, LoraFile]:
             if width := kind.lora_width(path):
                 # adapter_model says nothing: the folder it came in does
                 name = path.parent.name if path.stem in ("adapter_model", "pytorch_lora_weights") else path.stem
-                found[name if name not in found else str(path)] = LoraFile(path, kind.family, width)
+                if name in found:  # a path would not do: these names go in tags, which end the name at a colon
+                    name = f"{path.parent.name}/{name}"
+                tries = chain([name], (f"{name} ({i})" for i in count(2)))
+                found[next(n for n in tries if n not in found)] = LoraFile(path, kind.family, width)
     return found
 
 

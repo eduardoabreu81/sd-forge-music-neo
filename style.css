@@ -11,3 +11,23 @@
 .forge-music-bar > div { height: 100%; background: var(--primary-500); transition: width .2s linear; }
 #forge_music_history table { font-family: var(--font); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--border-color-primary) transparent; }
 #forge_music_history td { cursor: pointer; font-weight: normal; }
+
+/* The cards of the LoRAs, with the look of Forge's own */
+.forge-music-hidden { display: none !important; }
+#forge_music_shelf > div { opacity: 1 !important; }  /* Gradio dims it at every letter of a search */
+.forge-music-cards { display: flex; flex-wrap: wrap; gap: 1rem; padding: 4px; }
+.forge-music-card { position: relative; width: 14rem; height: 14rem; overflow: hidden; cursor: pointer; border-radius: .2rem; background: var(--background-fill-secondary); box-shadow: 0 0 5px rgba(128, 128, 128, .5); }
+.forge-music-card:hover { box-shadow: 0 0 2px .3em rgba(0, 128, 255, .35); }
+.forge-music-card.used { box-shadow: 0 0 0 3px var(--primary-500); }
+.forge-music-card.other { opacity: .45; }
+.forge-music-card img { position: absolute; width: 100%; height: 100%; margin: 0; object-fit: cover; }
+.forge-music-nocover { position: absolute; inset: 0 0 3rem; display: grid; place-items: center; font-size: 4rem; color: var(--body-text-color-subdued); opacity: .5; }
+.forge-music-size { position: absolute; top: .5rem; left: .5rem; padding: 0 .4rem; border-radius: .2rem; background: rgba(0, 0, 0, .65); color: white; font-size: var(--text-xs); line-height: 1.6; }
+.forge-music-play, .forge-music-edit { position: absolute; right: .5rem; width: 2.2rem; height: 2.2rem; border-radius: .2rem; background: rgba(0, 0, 0, .65); color: white; }
+.forge-music-play { bottom: 4.6rem; }
+.forge-music-edit { top: .5rem; visibility: hidden; }
+.forge-music-card:hover .forge-music-edit, .forge-music-edit:focus-visible { visibility: visible; }
+.forge-music-play:hover, .forge-music-edit:hover { background: var(--primary-600); }
+.forge-music-about { position: absolute; inset: auto 0 0; min-height: 4rem; padding: .5rem; background: rgba(0, 0, 0, .85); }
+.forge-music-about b, .forge-music-about small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: white; line-height: 1.2; overflow-wrap: anywhere; }
+.forge-music-about small { -webkit-line-clamp: 1; margin-top: .25rem; opacity: .8; }

@@ -14,8 +14,8 @@ from modules import shared
 from modules.call_queue import queue_lock
 from modules_forge import main_thread
 
-from . import audio, infotext, library
-from .contracts import Analysis, Loras, ModelFile, Progress, Request, Track
+from . import audio, infotext, library, lora_files
+from .contracts import Analysis, LoraCard, ModelFile, Progress, Request, Track
 from .pipelines import PIPELINES
 from .pipelines.base import Pipeline, Report, Stopped
 
@@ -38,18 +38,26 @@ class ForgeEngine:
         self._loras = library.loras(self._lora_folders())
         return [m.file for m in self._library.values()]
 
-    def loras(self, model: str) -> Loras | None:
+    def loras(self, model: str) -> list[LoraCard] | None:
         found = self._library.get(model)
         if found is None or not found.width:
             return None
-        family, size = found.file.family, library.size_name(found.file.family, found.width)
-        ours = {name: lora for name, lora in self._loras.items() if lora.family == family}
-        fit = {name: lora for name, lora in ours.items() if lora.width == found.width}
-        others = sorted({library.size_name(family, lora.width) for lora in ours.values() if lora.width != found.width})
-        note = "" if fit else f"No LoRA for the {size} model. Put them in the LoRA folder of Forge Neo, or in models/Music."
-        if others:
-            note = f"{note} {len(ours) - len(fit)} more only work with the {' or '.join(others)} model.".strip()
-        return Loras(tuple((name, float(lora.settings()[1] or 1.0)) for name, lora in fit.items()), note)
+        return [self._card(name, lora, found.width) for name, lora in self._loras.items() if lora.family == found.file.family]
+
+    @staticmethod
+    def _card(name: str, lora: library.LoraFile, width: int) -> LoraCard:
+        words, strength, note = lora_files.notes(lora.path, lora.author())
+        cover, sample = lora_files.cover(lora.path), lora_files.sample(lora.path)
+        return LoraCard(name, library.size_name(lora.family, lora.width), lora.width == width, words, strength, note,
+                        str(cover) if cover else None, str(sample) if sample else None)
+
+    def save_lora(self, name, words, strength, note, cover, sample) -> None:
+        lora_files.save(self._loras[name].path, words, strength, note, cover, sample)
+
+    def lora_file(self, name: str, kind: str) -> Path | None:
+        """Its cover or its sample, for the page."""
+        lora, find = self._loras.get(name), {"cover": lora_files.cover, "sample": lora_files.sample}.get(kind)
+        return find(lora.path) if lora and find else None
 
     def stop(self) -> None:
         self._stop = True
@@ -132,7 +140,7 @@ class ForgeEngine:
         gone = [name for name, _ in request.loras if name not in self._loras]
         if gone:
             raise ValueError(f"The LoRA {gone[0]} is not in the folders any more")
-        pipeline.loras = [(self._loras[name], strength) for name, strength in request.loras]
+        pipeline.loras = [(self._loras[name], strength) for name, strength in request.loras if strength]
         first = self._seed(request)
         for i in range(request.songs):
             seed = (first + i) % 2**64

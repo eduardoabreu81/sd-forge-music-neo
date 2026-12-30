@@ -6,6 +6,7 @@ import traceback
 from pathlib import Path
 
 import gradio as gr
+from fastapi.responses import FileResponse, Response
 
 ROOT = str(Path(__file__).resolve().parents[1])
 if ROOT not in sys.path:
@@ -32,7 +33,11 @@ def output():
     return folder if folder.is_absolute() else Path(paths.data_path) / folder
 
 
+engine = None
+
+
 def tab():
+    global engine
     try:
         from forge_music.engine import ForgeEngine
         from forge_music.ui import MusicTab
@@ -51,6 +56,16 @@ def tab():
         return []
 
 
+def lora_file(name: str, kind: str):
+    """The cover or the sample of a LoRA. Gradio serves no files from the folders of the models."""
+    path = engine.lora_file(name, kind) if engine else None
+    return FileResponse(path) if path else Response(status_code=404)
+
+
+def routes(_, app):
+    app.add_api_route("/forge_music/lora", lora_file, methods=["GET"])
+
+
 def settings():
     shared.opts.add_option("forge_music_output", shared.OptionInfo(
         util.truncate_path(os.path.join(default_output_dir, "music")), "Output folder for songs", section=SECTION))
@@ -60,3 +75,4 @@ def settings():
 
 script_callbacks.on_ui_settings(settings)
 script_callbacks.on_ui_tabs(tab)
+script_callbacks.on_app_started(routes)

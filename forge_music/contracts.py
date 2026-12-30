@@ -19,18 +19,24 @@ class ModelFile:
 
 
 @dataclass(frozen=True)
-class Loras:
-    """The LoRAs that fit a model."""
+class LoraCard:
+    """A LoRA, as the interface shows it for a model."""
 
-    choices: tuple[tuple[str, float], ...] = ()  # each with the strength to start from
+    name: str
+    size: str = ""  # of the model it was made for, as people call it
+    fits: bool = True
+    words: str = ""  # what it needs in the style to work
+    strength: float = 1.0  # to start from
     note: str = ""
+    cover: str | None = None  # path
+    sample: str | None = None  # path
 
 
 @dataclass
 class Request:
     model: str
     family: str
-    style: str
+    style: str  # without the tags of the LoRAs
     lyrics: str = ""
     negative: str = ""
     length: float = 60
@@ -71,8 +77,11 @@ class Engine(Protocol):
 
     def models(self) -> list[ModelFile]: ...
 
-    def loras(self, model: str) -> Loras | None:
-        """Nothing for a model that takes none."""
+    def loras(self, model: str) -> list[LoraCard] | None:
+        """The ones of its family, also for another size of model. Nothing for a model that takes none."""
+
+    def save_lora(self, name: str, words: str, strength: float, note: str, cover: str | None, sample: str | None) -> None:
+        """Keeps this next to the LoRA. Without a cover or a sample, the ones it has stay."""
 
     def generate(self, request: Request) -> Iterator[Progress | Track]: ...
 

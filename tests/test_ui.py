@@ -1,6 +1,7 @@
 """Every handler of the Music tab, for every family, with an engine that makes nothing. Needs Gradio."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -8,10 +9,11 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import gradio as gr  # noqa: E402
+from gradio.data_classes import FileData  # noqa: E402
 
-from forge_music.contracts import Analysis, Loras, ModelFile, Progress, Track  # noqa: E402
+from forge_music.contracts import Analysis, LoraCard, ModelFile, Progress, Track  # noqa: E402
 from forge_music.families import FAMILIES, SCORE  # noqa: E402
-from forge_music.ui import COMMON, LORA_ROWS, Missing, MusicTab  # noqa: E402
+from forge_music.ui import COMMON, Missing, MusicTab  # noqa: E402
 
 
 class Engine:
@@ -22,7 +24,10 @@ class Engine:
                 ModelFile("ace_sft.safetensors", "ace_step_15", 10**9, variant="sft")]
 
     def loras(self, model):
-        return Loras((("phonk", 1.0), ("dnb", 0.2)), "a note") if model and model.startswith("ace_s") else None
+        return [LoraCard("dnb", "2B", True, "drum and bass", 0.2), LoraCard("phonk", "XL", False)] if model and model.startswith("ace_s") else None
+
+    def save_lora(self, *given):
+        self.saved = given
 
     def generate(self, request):
         yield Progress(0.5, "half")
@@ -43,11 +48,10 @@ class MusicTabTest(unittest.TestCase):
             self.tab = MusicTab(Engine())
             self.tab.build()
 
-    def values(self, key, loras=(), **common):
+    def values(self, key, **common):
         given = {"model": f"{key}.safetensors", "style": "jazz trio", "lyrics": "[Verse]", "negative": "noise", "length": 40, "songs": 2,
                  "seed": 7, "reference": None, "reference_use": "", "score": "X:1", "score_mode": "full"} | common
-        rows = [*loras, *[("", 1.0)] * (LORA_ROWS - len(loras))]
-        return [*(given[name] for name in COMMON), *(value for row in rows for value in row), *(control.default for _, control, _ in self.tab.controls)]
+        return [*(given[name] for name in COMMON), *(control.default for _, control, _ in self.tab.controls)]
 
     def test_request_holds_only_what_the_family_takes(self):
         for key, family in FAMILIES.items():
@@ -96,18 +100,51 @@ class MusicTabTest(unittest.TestCase):
         self.assertEqual(self.tab._shape(turbo, 60, shape[self.tab.variants])[steps], 8)
         self.assertNotIn(steps, self.tab._shape("yue2.safetensors", 60, shape[self.tab.variants]))
 
-    def test_loras(self):
+    def test_loras_in_the_style(self):
         tab, ace = self.tab, "ace_step_15.safetensors"
-        self.assertEqual(tab._pick_lora(ace, "dnb")[0], 0.2)
-        self.assertTrue(tab._pick_lora(ace, "dnb")[1]["visible"])
-        request = tab._request(*self.values("ace_step_15", loras=[("dnb", 0.3), ("", 1.0), ("gone", 1.0), ("phonk", 0.0)]))
-        self.assertEqual(request.loras, [("dnb", 0.3)])
-        self.assertEqual(tab._request(*self.values("yue2", loras=[("dnb", 0.3)])).loras, [])
-        reused = tab._reuse(Track("a.wav", 5, 1, request), {})
-        (first, name, strength), (second, *_), (third, *_) = tab.lora_rows[:3]
-        self.assertEqual((reused[name]["value"], reused[strength]), ("dnb", 0.3))
-        self.assertEqual([reused[row]["visible"] for row in (first, second, third)], [True, True, False])
-        self.assertFalse(tab._shape("yue2.safetensors", 60, {})[tab.lora_block]["visible"])
+        style = tab._use_lora("dnb|1", ace, "dark, slow")
+        self.assertEqual(style, "dark, slow, drum and bass, <lora:dnb:0.2>")
+        request = tab._request(*self.values("ace_step_15", style=style.replace("0.2", "0.35")))
+        self.assertEqual((request.style, request.loras), ("dark, slow, drum and bass", [("dnb", 0.35)]))
+        self.assertEqual(tab._reuse(Track("a.wav", 5, 1, request), {})[tab.style]["value"], "dark, slow, drum and bass, <lora:dnb:0.35>")
+        self.assertEqual(tab._use_lora("dnb|2", ace, style), "dark, slow")
+        with mock.patch("gradio.Warning") as warning:
+            self.assertNotIsInstance(tab._use_lora("phonk|3", ace, ""), str)
+        warning.assert_called_once()
+
+    def test_loras_that_cannot_be_used_are_said(self):
+        for key, tag, said in (("ace_step_15", "<lora:nothing:1>", "no LoRA called nothing"), ("ace_step_15", "<lora:phonk:1>", "XL"),
+                               ("yue2", "<lora:dnb:1>", "takes no LoRAs"), ("ace_step_15", "<lora:dnb:much>", "a number"),
+                               ("ace_step_15", "<lora:dnb:1>", "Describe the song")):
+            with self.subTest(tag), self.assertRaisesRegex(Missing, said):
+                self.tab._request(*self.values(key, style=tag if "Describe" in said else f"jazz, {tag}"))
+
+    def test_the_shelf(self):
+        tab, ace = self.tab, "ace_step_15.safetensors"
+        shelf = tab._shelf(ace, "", False, "<lora:dnb:1>")
+        self.assertIn("forge-music-card used", shelf)
+        self.assertNotIn("phonk", shelf)
+        self.assertIn("1 more only works with the XL model", shelf)
+        self.assertIn("phonk", tab._shelf(ace, "", True, ""))
+        self.assertNotIn("data-name", tab._shelf(ace, "polka", True, ""))
+        self.assertIn("takes no LoRAs", tab._shelf("yue2.safetensors", "", False, None))
+
+    def test_the_details_of_a_lora(self):
+        tab, ace = self.tab, "ace_step_15.safetensors"
+        opened = tab._open_lora("dnb|1", ace)
+        self.assertEqual((opened[1], opened[4], opened[5]), ("dnb", "drum and bass", 0.2))
+        with mock.patch("gradio.Info"):
+            self.assertIn("dnb", tab._save_lora(ace, "", False, "", "dnb", "bass", 0.3, None, None, "a.flac"))
+        self.assertEqual(tab.engine.saved, ("dnb", "bass", 0.3, "", None, "a.flac"))
+
+    def test_files_come_as_they_are(self):
+        # Gradio's sound box needs ffmpeg for anything but WAV, and its image box would write a cover again with every save
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            song = str(Path(folder, "song.flac"))
+            Path(song).write_bytes(b"not even a song")
+            for box in (self.tab.reference, self.tab.lora_sample, self.tab.lora_cover):
+                self.assertEqual(box.preprocess(FileData(path=song)), song)
+                self.assertIsNone(box.preprocess(None))
 
     def test_mistakes_are_explained(self):
         for wrong in ({"style": " "}, {"model": "missing"}, {"reference_use": "cover"}):

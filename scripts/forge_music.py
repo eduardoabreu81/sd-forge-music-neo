@@ -42,7 +42,7 @@ def tab():
         from forge_music.engine import ForgeEngine
         from forge_music.ui import MusicTab
 
-        engine = ForgeEngine(folders, lora_folders, output, lambda: shared.opts.forge_music_format)
+        engine = ForgeEngine(folders, lora_folders, output, lambda: shared.opts.forge_music_format, lambda: shared.opts.forge_music_json)
         with gr.Blocks(analytics_enabled=False) as blocks:
             MusicTab(engine).build()
         # Forge keeps defaults in ui-config.json under the label of a component: "Steps" of one model would become the default
@@ -71,6 +71,8 @@ def settings():
         util.truncate_path(os.path.join(default_output_dir, "music")), "Output folder for songs", section=SECTION))
     shared.opts.add_option("forge_music_format", shared.OptionInfo(
         "flac", "File format", gr.Radio, {"choices": ["flac", "wav", "mp3"]}, section=SECTION))
+    shared.opts.add_option("forge_music_json", shared.OptionInfo(
+        True, "Save the settings in a .json file next to each song", section=SECTION).info("they are always inside the song too"))
 
 
 script_callbacks.on_ui_settings(settings)

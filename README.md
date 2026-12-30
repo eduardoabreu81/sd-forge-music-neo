@@ -68,7 +68,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/sd-forge-mus
 - Without lyrics, ACE-Step 1.5 tends to end the song a few seconds before the length you ask for.
 - To change the strength of a LoRA, change the number in the style: `<lora:name:0.6>`. The 🛠 on a card sets the one it starts with.
 - A LoRA made for the 2B model does not work with the XL one, and the other way around.
-- Songs go to `output/music`. Change the folder and the format in **Settings > Music**.
+- Songs go to `output/music`. Change the folder and the format in **Settings > Music**, where you can also turn off the `.json` file next to each song.
 
 ## 🚫 Not supported
 

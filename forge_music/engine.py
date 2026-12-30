@@ -25,8 +25,10 @@ logger = logging.getLogger("forge_music")
 class ForgeEngine:
     can_analyze = False
 
-    def __init__(self, folders: Callable[[], Iterable], lora_folders: Callable[[], Iterable], output: Callable[[], Path], extension: Callable[[], str]):
+    def __init__(self, folders: Callable[[], Iterable], lora_folders: Callable[[], Iterable], output: Callable[[], Path], extension: Callable[[], str],
+                 beside: Callable[[], bool]):
         self._folders, self._lora_folders, self._output, self._extension = folders, lora_folders, output, extension
+        self._beside = beside  # whether the settings also go to a file next to the song
         self._loras: dict[str, library.LoraFile] = {}
         self._library: dict[str, library.Model] = {}
         self._loaded: tuple[str, Pipeline] | None = None
@@ -149,7 +151,11 @@ class ForgeEngine:
             track = Track("", sound.shape[-1] / pipeline.rate, seed, request)
             path = self._name(seed)
             audio.save(sound, path, infotext.tags(track), pipeline.rate)
-            infotext.beside(track, path)
+            if self._beside():
+                try:
+                    infotext.beside(track, path)
+                except OSError as e:  # the song is saved, and has them inside
+                    logger.warning(f"The settings could not be written next to {path.name}: {e}")
             track.path = str(path)
             tell(track)
 
